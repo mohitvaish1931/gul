@@ -1,7 +1,7 @@
 import express from 'express';
 import Video from '../models/Video.js';
 import multer from 'multer';
-import { CloudinaryStorage } from 'multer-storage-cloudinary';
+import { CloudinaryStorage } from '../utils/cloudinaryStorage.js';
 import cloudinary from '../config/cloudinary.js';
 import { adminOnly } from '../middleware/authMiddleware.js';
 

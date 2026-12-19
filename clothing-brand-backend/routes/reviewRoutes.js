@@ -3,7 +3,7 @@ import Review from '../models/Review.js';
 import Product from '../models/Product.js';
 import Order from '../models/Order.js';
 import multer from 'multer';
-import { CloudinaryStorage } from 'multer-storage-cloudinary';
+import { CloudinaryStorage } from '../utils/cloudinaryStorage.js';
 import cloudinary from '../config/cloudinary.js';
 import { protect, adminOnly, canAccess } from '../middleware/authMiddleware.js';
 
