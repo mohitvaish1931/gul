@@ -1,120 +1,146 @@
-import { 
-  Settings, Shield, Bell, Globe, Database
-} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useAppContext } from '../../context/AppContext';
+import { API_BASE_URL } from '../../utils/api';
+import { pieces, readTerms, rupees, wholesaleUnitPrice } from '../../utils/wholesale';
+
+// Wholesale terms for the whole store: one discount off every product's price, and
+// the smallest order accepted. The server charges with these values.
+
+const EXAMPLE_PRICES = [399, 799, 1299, 1999];
 
 const AdminSettings = () => {
+  const { dispatch } = useAppContext();
+  const [discount, setDiscount] = useState('');
+  const [minPieces, setMinPieces] = useState('');
+  const [status, setStatus] = useState<'loading' | 'ready' | 'saving' | 'saved' | 'error'>('loading');
+  const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    fetch(`${API_BASE_URL}/api/settings`)
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error('load'))))
+      .then((data) => {
+        const terms = readTerms(data);
+        if (!terms) throw new Error('load');
+        setDiscount(String(terms.wholesaleDiscountPercent));
+        setMinPieces(String(terms.minOrderPieces));
+        setStatus('ready');
+      })
+      .catch(() => { setStatus('error'); setMessage('Settings could not be loaded. Refresh the page to try again.'); });
+  }, []);
+
+  const discountNumber = Number(discount);
+  const minNumber = Number(minPieces);
+  const valid = discount !== '' && Number.isFinite(discountNumber) && discountNumber >= 0 && discountNumber <= 90
+    && Number.isInteger(minNumber) && minNumber >= 1 && minNumber <= 1000;
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!valid) return;
+    setStatus('saving');
+    setMessage('');
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/settings`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ wholesaleDiscountPercent: discountNumber, minOrderPieces: minNumber }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'Not saved');
+      const terms = readTerms(data);
+      if (terms) dispatch({ type: 'SET_WHOLESALE', payload: terms });
+      setStatus('saved');
+      setMessage('Saved. The store shows the new prices and minimum right away.');
+    } catch (err) {
+      setStatus('error');
+      setMessage(err instanceof Error && err.message !== 'Not saved' ? err.message : 'Not saved. Check the values and try again.');
+    }
+  };
+
   return (
-    <div className="space-y-6">
-      <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 bg-gray-50 rounded-2xl flex items-center justify-center text-gray-600">
-            <Settings className="w-6 h-6" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold text-gray-800">Store Settings</h1>
-            <p className="text-xs text-gray-500 font-medium">Configure your platform preferences</p>
-          </div>
+    <div className="adm-page">
+      <div className="adm-head">
+        <div>
+          <h1>Store settings</h1>
+          <p className="adm-head-note">Wholesale terms for every product. Customers see these on the order page, and checkout charges with them.</p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="bg-white p-8 rounded-2xl border border-gray-100 shadow-sm space-y-6">
-          <div className="flex items-center gap-3 border-b border-gray-50 pb-4">
-            <Shield className="w-5 h-5 text-primary-purple" />
-            <h3 className="text-sm font-black text-gray-800 uppercase tracking-widest">Security & Access</h3>
-          </div>
-          
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-bold text-gray-800">Two-Factor Authentication</p>
-                <p className="text-[10px] text-gray-400">Secure your admin account</p>
-              </div>
-              <button className="w-10 h-5 bg-gray-200 rounded-full relative transition-all"><span className="absolute left-1 top-1 w-3 h-3 bg-white rounded-full"></span></button>
-            </div>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-bold text-gray-800">API Access Tokens</p>
-                <p className="text-[10px] text-gray-400">Manage third-party integrations</p>
-              </div>
-              <button className="text-[10px] font-black text-primary-purple uppercase tracking-widest hover:underline">Manage</button>
-            </div>
-          </div>
+      <section className="adm-panel" aria-labelledby="terms-title" style={{ maxWidth: 760 }}>
+        <div className="adm-panel-head">
+          <h2 id="terms-title" className="adm-panel-title">Wholesale terms</h2>
         </div>
+        <form onSubmit={save} className="adm-settings-form">
+          <label className="adm-field">
+            <span className="adm-field-label">Wholesale discount</span>
+            <span className="adm-field-hint">Taken off each product's price to give the wholesale price per piece. 0 to 90.</span>
+            <span className="adm-field-input">
+              <input
+                type="number"
+                min={0}
+                max={90}
+                step={0.5}
+                value={discount}
+                onChange={(e) => { setDiscount(e.target.value); setStatus('ready'); }}
+                disabled={status === 'loading'}
+                required
+              />
+              <span>%</span>
+            </span>
+          </label>
 
-        <div className="bg-white p-8 rounded-2xl border border-gray-100 shadow-sm space-y-6">
-          <div className="flex items-center gap-3 border-b border-gray-50 pb-4">
-            <Bell className="w-5 h-5 text-yellow-600" />
-            <h3 className="text-sm font-black text-gray-800 uppercase tracking-widest">Notifications</h3>
-          </div>
-          
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-bold text-gray-800">Order Alerts</p>
-                <p className="text-[10px] text-gray-400">Email & Push notifications</p>
-              </div>
-              <button className="w-10 h-5 bg-primary-purple rounded-full relative transition-all"><span className="absolute right-1 top-1 w-3 h-3 bg-white rounded-full"></span></button>
-            </div>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-bold text-gray-800">Customer Support Tickets</p>
-                <p className="text-[10px] text-gray-400">Receive alerts for new messages</p>
-              </div>
-              <button className="w-10 h-5 bg-primary-purple rounded-full relative transition-all"><span className="absolute right-1 top-1 w-3 h-3 bg-white rounded-full"></span></button>
-            </div>
-          </div>
-        </div>
+          <label className="adm-field">
+            <span className="adm-field-label">Minimum order</span>
+            <span className="adm-field-hint">Pieces in total, across any designs and sizes. 1 to 1000.</span>
+            <span className="adm-field-input">
+              <input
+                type="number"
+                min={1}
+                max={1000}
+                step={1}
+                value={minPieces}
+                onChange={(e) => { setMinPieces(e.target.value); setStatus('ready'); }}
+                disabled={status === 'loading'}
+                required
+              />
+              <span>pieces</span>
+            </span>
+          </label>
 
-        <div className="bg-white p-8 rounded-2xl border border-gray-100 shadow-sm space-y-6">
-          <div className="flex items-center gap-3 border-b border-gray-50 pb-4">
-            <Globe className="w-5 h-5 text-blue-600" />
-            <h3 className="text-sm font-black text-gray-800 uppercase tracking-widest">Regional & Currency</h3>
-          </div>
-          
-          <div className="space-y-4">
-            <div>
-              <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 block">Default Currency</label>
-              <select className="w-full p-2.5 bg-gray-50 border border-transparent rounded-xl text-sm outline-none">
-                <option>INR (₹)</option>
-                <option>USD ($)</option>
-                <option>EUR (€)</option>
-              </select>
+          {valid && (
+            <div className="adm-preview">
+              <p className="adm-field-label">How prices will look</p>
+              <table className="adm-table">
+                <thead>
+                  <tr><th scope="col">Product price</th><th scope="col" className="num">Wholesale, per piece</th><th scope="col" className="num">{pieces(minNumber)}</th></tr>
+                </thead>
+                <tbody>
+                  {EXAMPLE_PRICES.map((price) => {
+                    const unit = wholesaleUnitPrice(price, discountNumber);
+                    return (
+                      <tr key={price}>
+                        <td>{rupees(price)}</td>
+                        <td className="num">{rupees(unit)}</td>
+                        <td className="num">{rupees(unit * minNumber)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
-            <div>
-              <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1 block">Store Language</label>
-              <select className="w-full p-2.5 bg-gray-50 border border-transparent rounded-xl text-sm outline-none">
-                <option>English</option>
-                <option>Hindi</option>
-              </select>
-            </div>
-          </div>
-        </div>
+          )}
 
-        <div className="bg-white p-8 rounded-2xl border border-gray-100 shadow-sm space-y-6">
-          <div className="flex items-center gap-3 border-b border-gray-50 pb-4">
-            <Database className="w-5 h-5 text-emerald-600" />
-            <h3 className="text-sm font-black text-gray-800 uppercase tracking-widest">System Status</h3>
+          <div className="adm-form-actions">
+            <button type="submit" className="adm-btn" disabled={!valid || status === 'saving' || status === 'loading'}>
+              {status === 'saving' ? 'Saving…' : 'Save terms'}
+            </button>
+            {message && (
+              <span className={status === 'error' ? 'adm-status-failed' : 'adm-status-saved'} role={status === 'error' ? 'alert' : 'status'}>
+                {message}
+              </span>
+            )}
           </div>
-          
-          <div className="space-y-4">
-            <div className="flex items-center justify-between p-3 bg-emerald-50 rounded-xl border border-emerald-100">
-              <div className="flex items-center gap-3">
-                <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
-                <p className="text-xs font-bold text-emerald-700">API Gateway Online</p>
-              </div>
-              <span className="text-[10px] text-emerald-600 font-bold">99.9% Uptime</span>
-            </div>
-            <div className="flex items-center justify-between p-3 bg-indigo-50 rounded-xl border border-indigo-100">
-              <div className="flex items-center gap-3">
-                <div className="w-2 h-2 bg-indigo-500 rounded-full" />
-                <p className="text-xs font-bold text-indigo-700">Database Synchronized</p>
-              </div>
-              <span className="text-[10px] text-indigo-600 font-bold">12ms Latency</span>
-            </div>
-          </div>
-        </div>
-      </div>
+        </form>
+      </section>
     </div>
   );
 };

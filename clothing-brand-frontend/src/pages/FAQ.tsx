@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useWholesale } from '../utils/useWholesale';
 import { useSEO } from '../utils/useSEO';
 import { ChevronDown, Headphones, ChevronRight, ShieldCheck, Lock, RefreshCcw, Globe } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -12,7 +13,20 @@ const FAQ = () => {
     type: 'website'
   });
 
+  const { minPieces } = useWholesale();
   const faqs = [
+    {
+      question: "Do you sell single pieces?",
+      answer: `No. Gul Fashion sells wholesale only. The minimum order is ${minPieces} pieces in total, and you can mix any designs and sizes to reach it.`
+    },
+    {
+      question: "Are the prices per piece?",
+      answer: "Yes. Every price on the website is the wholesale price for one piece. Your order total is the price per piece times the number of pieces you choose in each size."
+    },
+    {
+      question: "Can I add my shop name and GST number?",
+      answer: "Yes. At checkout you can add your shop or business name and your GSTIN. Both are optional and are saved with your order."
+    },
     {
       question: "How do I care for my GUL FASHION clothing?",
       answer: "Cotton and rayon pieces can be gently hand washed in cold water; Roman silk and heavily embroidered sets are best dry cleaned. Each product page lists its care instructions, and our Garment Care Guide has more tips."

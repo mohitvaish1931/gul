@@ -1,5 +1,6 @@
 import { createContext, useContext, useReducer, type ReactNode, useEffect } from 'react';
-import { API_ENDPOINTS, AUTH_EXPIRED_EVENT, type ProductListResponse } from '../utils/api';
+import { API_BASE_URL, API_ENDPOINTS, AUTH_EXPIRED_EVENT, type ProductListResponse } from '../utils/api';
+import { DEFAULT_WHOLESALE, readTerms, wholesaleUnitPrice, type WholesaleTerms } from '../utils/wholesale';
 
 export interface Product {
   id: string | number;
@@ -65,6 +66,8 @@ export interface Coupon {
 
 export interface CartItem extends Product {
   qty: number;
+  // The product's own price; `price` holds the wholesale price per piece
+  retailPrice?: number;
 }
 
 export interface User {
@@ -89,6 +92,7 @@ interface AppState {
   banners: Banner[];
   coupons: Coupon[];
   orders: any[];
+  wholesale: WholesaleTerms;
 }
 
 type AppAction =
@@ -122,7 +126,8 @@ type AppAction =
   | { type: 'TOGGLE_SEARCH'; payload?: boolean }
   | { type: 'SET_ORDERS'; payload: any[] }
   | { type: 'UPDATE_ORDER'; payload: any }
-  | { type: 'SET_CART'; payload: CartItem[] };
+  | { type: 'SET_CART'; payload: CartItem[] }
+  | { type: 'SET_WHOLESALE'; payload: WholesaleTerms };
 
 const loadInitialUser = () => {
   try {
@@ -153,6 +158,7 @@ const initialState: AppState = {
   banners: [],
   coupons: [],
   orders: [],
+  wholesale: DEFAULT_WHOLESALE,
 };
 
 const appReducer = (state: AppState, action: AppAction): AppState => {
@@ -194,6 +200,16 @@ const appReducer = (state: AppState, action: AppAction): AppState => {
     
     case 'SET_CART':
       return { ...state, cart: action.payload };
+    case 'SET_WHOLESALE':
+      // Re-price the saved order with the current wholesale discount
+      return {
+        ...state,
+        wholesale: action.payload,
+        cart: state.cart.map((item) => {
+          const retailPrice = item.retailPrice ?? item.price;
+          return { ...item, retailPrice, price: wholesaleUnitPrice(retailPrice, action.payload.wholesaleDiscountPercent) };
+        }),
+      };
     case 'ADD_TO_CART': {
       const existingCartItemIndex = state.cart.findIndex(
         item => item.id === action.payload.id && 
@@ -318,6 +334,17 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         ]);
 
         let hasBackendData = false;
+
+        // Wholesale terms come with the product list; ask for them separately if they didn't
+        const terms = prodsData && !Array.isArray(prodsData) ? readTerms(prodsData.wholesale) : null;
+        if (terms) {
+          if (mounted) dispatch({ type: 'SET_WHOLESALE', payload: terms });
+        } else {
+          fetch(`${API_BASE_URL}/api/settings`)
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => { const t = readTerms(data); if (t && mounted) dispatch({ type: 'SET_WHOLESALE', payload: t }); })
+            .catch(() => { /* prices fall back to the defaults */ });
+        }
 
         if (prodsData) {
           const prodsArray = Array.isArray(prodsData) ? prodsData : (prodsData.products || []);

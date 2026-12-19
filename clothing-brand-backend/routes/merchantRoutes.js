@@ -11,6 +11,7 @@ import {
   getMerchantStatus,
   startFullSync,
   getSyncState,
+  isMerchantSyncEnabled,
 } from '../utils/googleMerchant.js';
 
 const router = express.Router();
@@ -32,6 +33,14 @@ const requireKey = (req, res, next) => {
   next();
 };
 
+// Wholesale prices and minimum orders can't be listed on Google Shopping, so pushing products is off
+const requireSyncEnabled = (req, res, next) => {
+  if (!isMerchantSyncEnabled()) {
+    return res.status(409).json({ message: 'Google Shopping sync is off because the store sells wholesale only. Set GOOGLE_MERCHANT_SYNC=on on the server to turn it back on.' });
+  }
+  next();
+};
+
 const sendError = (res, error, label) => {
   console.error(`${label}:`, error.message);
   res.status(error.status && error.status < 600 ? error.status : 500).json({ message: error.message, details: error.details });
@@ -42,7 +51,7 @@ router.use(requireAdminOrSecret);
 // @desc    Setup progress for the admin panel (works before the key is added)
 // @route   GET /api/merchant/config
 router.get('/config', (req, res) => {
-  res.json({ ...getMerchantConfig(), sync: getSyncState() });
+  res.json({ ...getMerchantConfig(), syncEnabled: isMerchantSyncEnabled(), sync: getSyncState() });
 });
 
 // @desc    One-time setup: register the Google Cloud project with Merchant Center and create the API data source
@@ -67,7 +76,7 @@ router.post('/setup', requireKey, async (req, res) => {
 
 // @desc    Start a full sync of all products (runs in the background)
 // @route   POST /api/merchant/sync
-router.post('/sync', requireKey, (req, res) => {
+router.post('/sync', requireKey, requireSyncEnabled, (req, res) => {
   const started = startFullSync(loadAllProducts, 'manual');
   res.status(started ? 202 : 409).json({ started, sync: getSyncState() });
 });
@@ -80,7 +89,7 @@ router.get('/sync', (req, res) => {
 
 // @desc    Push a single product to Google Merchant Center
 // @route   POST /api/merchant/sync/:id
-router.post('/sync/:id', requireKey, async (req, res) => {
+router.post('/sync/:id', requireKey, requireSyncEnabled, async (req, res) => {
   try {
     const product = await Product.findById(req.params.id).lean();
     if (!product) return res.status(404).json({ message: 'Product not found' });

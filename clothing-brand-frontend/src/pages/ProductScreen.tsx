@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Link, useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import './ProductStyles.css';
 import { ShoppingCart, ArrowLeft, ShieldCheck, Truck, RefreshCcw, Star, BadgeCheck, MapPin } from 'lucide-react';
 import WishlistButton from '../components/WishlistButton';
@@ -11,6 +11,11 @@ import { getImageUrl } from '../utils/mediaHelper';
 import { useAppContext } from '../context/AppContext';
 import { useSEO } from '../utils/useSEO';
 import { trackAddToCart, trackViewItem } from '../utils/analytics';
+import SizeQuantityPicker from '../components/SizeQuantityPicker';
+import { addToOrder, sizesOf, totalPieces, type SizeQuantities } from '../utils/orderLines';
+import OrderBar from '../components/OrderBar';
+import { useWholesale } from '../utils/useWholesale';
+import { pieces, rupees } from '../utils/wholesale';
 
 // Helper component for star ratings
 const StarRating = ({ rating, size = 16, interactive = false, onChange }: { rating: number, size?: number, interactive?: boolean, onChange?: (r: number) => void }) => {
@@ -378,19 +383,18 @@ const ReviewsTab = ({ productId }: { productId: string }) => {
 
 const ProductScreen = () => {
   const { id } = useParams();
-  const navigate = useNavigate();
-  const { dispatch } = useAppContext();
+  const { state, dispatch } = useAppContext();
+  const { unitPrice, discount, minPieces } = useWholesale();
   const [product, setProduct] = useState<any>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [qty, setQty] = useState(1);
   const [selectedImage, setSelectedImage] = useState<string>('');
   
-  // Selection states
-  const [selectedSize, setSelectedSize] = useState<string>('');
-  const [selectedColor, setSelectedColor] = useState<string>('');
+  // Wholesale: pieces chosen per size
+  const [quantities, setQuantities] = useState<SizeQuantities>({});
   const [showSizeGuide, setShowSizeGuide] = useState(false);
   const [sizeError, setSizeError] = useState(false);
+  const [notice, setNotice] = useState('');
 
   // Delivery estimate (pincode is remembered for next time)
   const [pincode, setPincode] = useState(() => {
@@ -428,15 +432,8 @@ const ProductScreen = () => {
         setSelectedImage(data.image || '');
         addRecentlyViewed(data);
         trackViewItem(data);
-        
-        // Auto-select size/color if they only have 1 option
-        if (data.sizes && data.sizes.length === 1) {
-          setSelectedSize(data.sizes[0]);
-        }
-        if (data.colors && data.colors.length === 1) {
-          setSelectedColor(data.colors[0]);
-        }
-        
+        setQuantities({});
+        setNotice('');
         setLoading(false);
       } catch {
         setError('Error fetching product or backend not running');
@@ -447,23 +444,21 @@ const ProductScreen = () => {
     fetchProduct();
   }, [id]);
 
+  const chosenCount = totalPieces(quantities);
+  const inOrder = state.cart
+    .filter((item) => String(item.id || item._id) === String(product._id))
+    .reduce((sum, item) => sum + (item.qty || 0), 0);
+
   const addToCartHandler = () => {
-    if (product.sizes && product.sizes.length > 0 && !selectedSize) {
+    if (!chosenCount) {
       setSizeError(true);
       document.getElementById('size-picker')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
-    dispatch({
-      type: 'ADD_TO_CART',
-      payload: { ...product, id: product.id || product._id, qty: qty || 1, selectedSize, selectedColor }
-    });
-    trackAddToCart({ ...product, selectedSize, selectedColor }, qty || 1);
-    navigate('/cart');
-  };
-
-  const handleSizeSelect = (size: string) => {
-    setSelectedSize(size);
-    setSizeError(false);
+    addToOrder(dispatch, product, quantities, discount);
+    trackAddToCart({ ...product, price: unitPrice(product) }, chosenCount);
+    setQuantities({});
+    setNotice(`${pieces(chosenCount)} added to your order.`);
   };
 
   const checkPincode = (e: React.FormEvent) => {
@@ -498,7 +493,7 @@ const ProductScreen = () => {
   const productRating = product.rating !== undefined ? product.rating : (product.averageRating || 0);
   const productReviewsCount = product.numReviews !== undefined ? product.numReviews : (product.reviewCount || 0);
   const inStock = !product.soldOut && product.countInStock > 0;
-  const hasDiscount = product.originalPrice > product.price;
+  const unit = product.price ? unitPrice(product) : 0;
   const productUrl = `https://gulfashion.store/product/${product._id || id}`;
   // Search results show about 160 characters: use the opening sentence, or cut at a word
   const metaDescription = (() => {
@@ -510,7 +505,7 @@ const ProductScreen = () => {
   })();
 
   useSEO({
-    title: product.name ? `${product.name} | Gul Fashion` : 'Gul Fashion',
+    title: product.name ? `${product.name} | Wholesale | Gul Fashion` : 'Gul Fashion',
     description: metaDescription,
     image: product.image,
     url: productUrl,
@@ -528,7 +523,8 @@ const ProductScreen = () => {
         '@type': 'Offer',
         url: productUrl,
         priceCurrency: 'INR',
-        price: String(product.price),
+        price: String(unit),
+        eligibleQuantity: { '@type': 'QuantitativeValue', unitText: 'piece', minValue: 1 },
         itemCondition: 'https://schema.org/NewCondition',
         availability: inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
         shippingDetails: {
@@ -639,15 +635,10 @@ const ProductScreen = () => {
                 )}
 
                 <p className="pdp-price">
-                   ₹{product.price?.toLocaleString('en-IN')}
-                   {hasDiscount && (
-                     <>
-                       <s>₹{product.originalPrice.toLocaleString('en-IN')}</s>
-                       <span className="pdp-saving">{Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)}% off</span>
-                     </>
-                   )}
+                   {rupees(unit)} <span className="pdp-per">per piece</span>
+                   {discount > 0 && <s>MRP {rupees(product.price)}</s>}
                 </p>
-                <p className="pdp-tax-note">Inclusive of all taxes · Free shipping</p>
+                <p className="pdp-tax-note">Wholesale price · Minimum order {pieces(minPieces)}, mix any designs · Free shipping</p>
 
                 <p className="pdp-description">{product.description}</p>
 
@@ -655,11 +646,11 @@ const ProductScreen = () => {
                 <div className="pdp-purchase">
                    {inStock ? (
                      <>
-                      {/* Sizes Selection */}
-                      {product.sizes && product.sizes.length > 0 && (
+                      {/* Pieces per size */}
+                      {product._id && (
                         <div id="size-picker" style={{ marginBottom: '25px', scrollMarginTop: '120px' }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                            <span className="pdp-label">Size{selectedSize ? <>: <strong>{selectedSize}</strong></> : ''}</span>
+                            <span className="pdp-label">Pieces per size{chosenCount ? <>: <strong>{chosenCount}</strong></> : ''}</span>
                             <button
                               type="button"
                               onClick={() => setShowSizeGuide(true)}
@@ -668,22 +659,15 @@ const ProductScreen = () => {
                               Size guide
                             </button>
                           </div>
-                          <div className="pdp-chips" role="radiogroup" aria-label="Size">
-                            {product.sizes.map((size: string) => (
-                              <button
-                                key={size}
-                                type="button"
-                                role="radio"
-                                aria-checked={selectedSize === size}
-                                onClick={() => handleSizeSelect(size)}
-                                className={`pdp-chip${selectedSize === size ? ' is-selected' : ''}`}
-                              >
-                                {size}
-                              </button>
-                            ))}
-                          </div>
+                          <SizeQuantityPicker
+                            sizes={sizesOf(product)}
+                            value={quantities}
+                            onChange={(next) => { setQuantities(next); setSizeError(false); setNotice(''); }}
+                            maxTotal={Math.max(0, product.countInStock - inOrder)}
+                            idPrefix={`pdp-${product._id}`}
+                          />
                           {sizeError && (
-                            <p role="alert" className="pdp-error">Choose a size to add this to your bag.</p>
+                            <p role="alert" className="pdp-error">Choose how many pieces of each size you want.</p>
                           )}
                           {product.fitNote && (
                             <p className="pdp-fit-note">{product.fitNote}</p>
@@ -691,43 +675,16 @@ const ProductScreen = () => {
                         </div>
                       )}
 
-                      {/* Colors Selection */}
-                      {product.colors && product.colors.length > 0 && (
-                        <div style={{ marginBottom: '25px' }}>
-                          <span className="pdp-label" style={{ display: 'block', marginBottom: '10px' }}>Colour{selectedColor ? <>: <strong>{selectedColor}</strong></> : ''}</span>
-                          <div className="pdp-chips" role="radiogroup" aria-label="Colour">
-                            {product.colors.map((color: string) => (
-                              <button
-                                key={color}
-                                type="button"
-                                role="radio"
-                                aria-checked={selectedColor === color}
-                                onClick={() => setSelectedColor(color)}
-                                className={`pdp-chip pdp-chip-text${selectedColor === color ? ' is-selected' : ''}`}
-                              >
-                                {color}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Quantity Selector */}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '25px' }}>
-                        <span className="pdp-label">Quantity</span>
-                        <div className="pdp-stepper">
-                          <button type="button" aria-label="Decrease quantity" onClick={() => setQty(Math.max(1, qty - 1))}>−</button>
-                          <span aria-live="polite">{qty}</span>
-                          <button type="button" aria-label="Increase quantity" onClick={() => setQty(Math.min(product.countInStock, qty + 1))}>+</button>
-                        </div>
-                      </div>
                       <button
                         ref={addToBagRef}
                         className="pdp-add-button"
                         onClick={addToCartHandler}
                       >
-                        <ShoppingCart size={18} aria-hidden="true" /> Add to bag
+                        <ShoppingCart size={18} aria-hidden="true" /> {chosenCount ? `Add ${pieces(chosenCount)} · ${rupees(chosenCount * unit)}` : 'Add to order'}
                       </button>
+                      <p className="pdp-order-note" role="status">
+                        {notice ? <>{notice} <Link to="/cart">Review order</Link></> : inOrder ? `${pieces(inOrder)} of this design already in your order.` : ''}
+                      </p>
 
                       {/* Delivery estimate */}
                       <form onSubmit={checkPincode} style={{ marginTop: '22px', paddingTop: '18px', borderTop: '1px solid #f3f3f3' }}>
@@ -869,13 +826,16 @@ const ProductScreen = () => {
               </div>
             </div>
 
+            {/* The order total sits at the bottom unless the phone's add bar is showing */}
+            {!showStickyBar && <OrderBar />}
+
             {inStock && (
               <div className={`pdp-sticky-bar${showStickyBar ? ' is-visible' : ''}`} aria-hidden={!showStickyBar}>
                 <div>
                   <p className="pdp-sticky-name">{displayTitle}</p>
-                  <p className="pdp-sticky-price">₹{product.price?.toLocaleString('en-IN')}{selectedSize ? ` · Size ${selectedSize}` : ''}</p>
+                  <p className="pdp-sticky-price">{rupees(unit)} per piece{chosenCount ? ` · ${pieces(chosenCount)} chosen` : ''}</p>
                 </div>
-                <button type="button" tabIndex={showStickyBar ? 0 : -1} onClick={addToCartHandler}>Add to bag</button>
+                <button type="button" tabIndex={showStickyBar ? 0 : -1} onClick={addToCartHandler}>{chosenCount ? 'Add to order' : 'Choose sizes'}</button>
               </div>
             )}
 
@@ -888,7 +848,7 @@ const ProductScreen = () => {
                     <Link key={item._id} to={`/product/${item._id}`} style={{ textDecoration: 'none', color: '#2D0A4E' }}>
                       <img src={getImageUrl(item.image, 400)} alt={item.name} loading="lazy" style={{ width: '100%', aspectRatio: '3 / 4', objectFit: 'cover', borderRadius: '14px', display: 'block' }} />
                       <p style={{ fontSize: '0.85rem', margin: '8px 0 2px', lineHeight: 1.4 }}>{splitProductName(item.name).title}</p>
-                      <p style={{ fontWeight: 700, margin: 0 }}>₹{Number(item.price).toLocaleString('en-IN')}</p>
+                      <p style={{ fontWeight: 700, margin: 0 }}>{rupees(unitPrice({ price: Number(item.price) }))} per piece</p>
                     </Link>
                   ))}
                 </div>

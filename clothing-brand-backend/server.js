@@ -20,6 +20,7 @@ import sitemapRoutes from './routes/sitemapRoutes.js';
 import merchantRoutes, { loadAllProducts } from './routes/merchantRoutes.js';
 import { scheduleNightlySync } from './utils/googleMerchant.js';
 import contactRoutes from './routes/contactRoutes.js';
+import settingsRoutes from './routes/settingsRoutes.js';
 import { notFound, errorHandler } from './middleware/errorMiddleware.js';
 
 dotenv.config();
@@ -66,6 +67,7 @@ app.use('/api/payment', paymentRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/merchant', merchantRoutes);
 app.use('/api/contact', contactRoutes);
+app.use('/api/settings', settingsRoutes);
 app.use('/api', sitemapRoutes);
 
 const __filename = fileURLToPath(import.meta.url);

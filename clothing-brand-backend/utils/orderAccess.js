@@ -33,9 +33,11 @@ export const normalizePhone = (value) => {
 };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// 15-character GSTIN: state code, PAN, entity number, Z, check character
+const GSTIN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 
 // Checks the delivery details and returns a cleaned copy, or a message for the customer.
-// The phone number is required; email is optional.
+// The phone number is required; email, shop name and GSTIN are optional.
 export function cleanShippingAddress(address = {}) {
   const text = (value, max) => String(value || '').trim().slice(0, max);
   const cleaned = {
@@ -46,6 +48,8 @@ export function cleanShippingAddress(address = {}) {
     city: text(address.city, 60),
     postalCode: text(address.postalCode, 6),
     country: 'India',
+    businessName: text(address.businessName, 120),
+    gstin: text(address.gstin, 15).toUpperCase(),
   };
 
   if (!cleaned.name) return { error: 'Please enter your name.' };
@@ -54,6 +58,9 @@ export function cleanShippingAddress(address = {}) {
   if (cleaned.address.length < 5) return { error: 'Please enter your full address.' };
   if (!cleaned.city) return { error: 'Please enter your city.' };
   if (!/^[1-9]\d{5}$/.test(cleaned.postalCode)) return { error: 'Please enter a valid 6-digit pincode.' };
+  if (cleaned.gstin && !GSTIN.test(cleaned.gstin)) return { error: 'Please check the GSTIN (15 characters, like 08ABCDE1234F1Z5), or leave it empty.' };
   if (!cleaned.email) delete cleaned.email;
+  if (!cleaned.businessName) delete cleaned.businessName;
+  if (!cleaned.gstin) delete cleaned.gstin;
   return { address: cleaned };
 }

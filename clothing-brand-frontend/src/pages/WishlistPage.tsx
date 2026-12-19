@@ -5,8 +5,11 @@ import { useWishlist } from '../utils/savedProducts';
 import { splitProductName } from '../utils/productName';
 import { getImageUrl } from '../utils/mediaHelper';
 import { useSEO } from '../utils/useSEO';
+import { useWholesale } from '../utils/useWholesale';
+import { rupees } from '../utils/wholesale';
 
 const WishlistPage = () => {
+  const { unitPrice } = useWholesale();
   const wishlist = useWishlist();
 
   useSEO({
@@ -39,10 +42,8 @@ const WishlistPage = () => {
                 </div>
                 <p style={{ fontSize: '0.95rem', margin: '12px 0 4px', lineHeight: 1.4, color: 'var(--text-primary)' }}>{splitProductName(product.name).title}</p>
                 <p style={{ fontWeight: 500, margin: 0, color: 'var(--ink)' }}>
-                  ₹{Number(product.price).toLocaleString('en-IN')}
-                  {product.originalPrice && product.originalPrice > product.price && (
-                    <span style={{ marginLeft: '8px', color: '#999', fontWeight: 400, textDecoration: 'line-through' }}>₹{product.originalPrice.toLocaleString('en-IN')}</span>
-                  )}
+                  {rupees(unitPrice({ price: Number(product.price) }))}
+                  <span style={{ marginLeft: '6px', color: 'var(--ink-soft)', fontWeight: 400, fontSize: '0.85rem' }}>per piece</span>
                 </p>
               </Link>
             ))}

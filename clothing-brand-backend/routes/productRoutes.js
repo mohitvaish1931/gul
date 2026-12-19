@@ -9,6 +9,7 @@ import { rateLimit } from '../middleware/rateLimit.js';
 import StockAlert from '../models/StockAlert.js';
 import { sendMailInBackground } from '../utils/mailer.js';
 import { backInStockEmail } from '../utils/emailTemplates.js';
+import { getStoreSettings } from '../utils/storeSettings.js';
 
 // "Shop by occasion" collections, matched against product names
 const OCCASIONS = {
@@ -17,6 +18,9 @@ const OCCASIONS = {
   cotton: /cotton/i,
   embroidered: /embroider/i,
 };
+
+// Fields the shop's lists and the order rack need (the rack shows sizes, fabric and a short description)
+const LIST_FIELDS = 'name price originalPrice image images category subcategory brand soldOut countInStock sizes colors materials description showOnHomepage displayOrder createdAt _id';
 
 const escapeRegex = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -120,9 +124,7 @@ router.get('/', async (req, res) => {
 
     if (!products) {
       // Query only needed fields for list view (reduce network payload)
-      const selectFields = page === 1 && limit === 1000 
-        ? 'name price originalPrice image images category brand soldOut countInStock showOnHomepage displayOrder createdAt _id'
-        : 'name price originalPrice image images category brand soldOut countInStock showOnHomepage displayOrder createdAt _id description';
+      const selectFields = LIST_FIELDS;
       
       products = await Product.find(query)
         .select(selectFields)
@@ -136,7 +138,7 @@ router.get('/', async (req, res) => {
       // Cache full product list if no filters
       if (!isFiltered && page === 1) {
         const allProducts = await Product.find({})
-          .select('name price originalPrice image images category brand soldOut countInStock showOnHomepage displayOrder createdAt _id')
+          .select(LIST_FIELDS)
           .sort({ displayOrder: 1, createdAt: -1 })
           .lean();
         setCachedProducts(allProducts);
@@ -148,7 +150,9 @@ router.get('/', async (req, res) => {
       page,
       pages: Math.ceil(total / limit),
       total,
-      limit
+      limit,
+      // Wholesale terms travel with the first product request, so prices render right away
+      wholesale: await getStoreSettings(),
     });
   } catch (error) {
     console.error('Fetch products error:', error);

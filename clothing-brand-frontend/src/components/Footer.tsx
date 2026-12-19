@@ -83,7 +83,7 @@ const Footer = () => {
 
       <div className="container footer-bottom">
         <p>© {new Date().getFullYear()} Gul Fashion, Jaipur · Est. 2005</p>
-        <p>Secure payments by Razorpay · Free shipping across India</p>
+        <p>Wholesale only · Secure payments by Razorpay · Free shipping across India</p>
       </div>
     </footer>
   );

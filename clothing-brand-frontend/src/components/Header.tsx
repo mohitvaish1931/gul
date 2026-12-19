@@ -6,15 +6,19 @@ import { API_ENDPOINTS } from '../utils/api';
 import { getImageUrl } from '../utils/mediaHelper';
 import { useWishlist } from '../utils/savedProducts';
 import logoImg from '../assets/logo.png';
+import { useWholesale } from '../utils/useWholesale';
 import './Header.css';
 
-const announcements = [
-  "Free delivery across India",
-  "7-day size exchange on unworn garments",
-  "From Jaipur since 2005"
+const announcementsFor = (minPieces: number) => [
+  'Wholesale only · prices are per piece',
+  `Minimum order ${minPieces} pieces · mix any designs and sizes`,
+  'Free delivery across India',
 ];
+const ANNOUNCEMENT_COUNT = announcementsFor(0).length;
 
 const Header = () => {
+  const { minPieces } = useWholesale();
+  const announcements = announcementsFor(minPieces);
   const [isScrolled, setIsScrolled] = useState(false);
   const [showHeader, setShowHeader] = useState(true);
   const lastScrollY = useRef(0);
@@ -35,7 +39,7 @@ const Header = () => {
     const interval = setInterval(() => {
       setFadeProp('fade-out');
       const timeout = setTimeout(() => {
-        setAnnouncementIdx((prev) => (prev + 1) % announcements.length);
+        setAnnouncementIdx((prev) => (prev + 1) % ANNOUNCEMENT_COUNT);
         setFadeProp('fade-in');
       }, 500);
       return () => clearTimeout(timeout);

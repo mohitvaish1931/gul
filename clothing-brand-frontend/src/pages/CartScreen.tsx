@@ -6,6 +6,8 @@ import { getImageUrl } from '../utils/mediaHelper';
 import { splitProductName } from '../utils/productName';
 import { useSEO } from '../utils/useSEO';
 import { trackAddShippingInfo, trackBeginCheckout, trackPurchase, trackRemoveFromCart, trackViewCart } from '../utils/analytics';
+import { useWholesale } from '../utils/useWholesale';
+import { pieces, rupees } from '../utils/wholesale';
 
 // A 10-digit Indian mobile number, also accepted with +91 or a leading 0
 const isValidMobile = (value: string) => {
@@ -17,8 +19,8 @@ const isValidMobile = (value: string) => {
 
 const CartScreen = () => {
   useSEO({
-    title: 'Shopping Cart | Gul Fashion',
-    description: 'Review the items in your Gul Fashion cart and check out securely.',
+    title: 'Your wholesale order | Gul Fashion',
+    description: 'Review your Gul Fashion wholesale order and check out securely.',
     url: 'https://gulfashion.store/cart',
     noindex: true,
   });
@@ -31,8 +33,12 @@ const CartScreen = () => {
   // Checkout needs no account: a mobile number is enough, email is optional
   const [isCheckingOut, setIsCheckingOut] = useState(false);
   const [shippingAddress, setShippingAddress] = useState({
-    name: user?.name || '', email: user?.email || '', address: '', city: '', postalCode: '', country: 'India', phoneNumber: ''
+    name: user?.name || '', email: user?.email || '', address: '', city: '', postalCode: '', country: 'India', phoneNumber: '',
+    businessName: '', gstin: ''
   });
+  const { minPieces } = useWholesale();
+  const totalPiecesInOrder = cartItems.reduce((acc, item) => acc + (item.qty || 0), 0);
+  const piecesShort = Math.max(0, minPieces - totalPiecesInOrder);
   const [paymentLoading, setPaymentLoading] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
@@ -117,7 +123,7 @@ const CartScreen = () => {
   };
 
   const updateQtyHandler = (id: any, selectedSize: string | undefined, selectedColor: string | undefined, newQty: number) => {
-    if(newQty > 0) {
+    if (newQty > 0 && newQty <= 500) {
       dispatch({ type: 'UPDATE_CART_QUANTITY', payload: { id, selectedSize, selectedColor, qty: newQty } });
     }
   };
@@ -238,7 +244,7 @@ const CartScreen = () => {
         amount: rzpData.amount,
         currency: rzpData.currency,
         name: "Gul Fashion",
-        description: "Premium Ethnic Wear",
+        description: "Wholesale order",
         order_id: rzpData.id,
         handler: async function (response: any) {
           // 5. Verify payment & Trigger Shipmozo
@@ -298,12 +304,12 @@ const CartScreen = () => {
 
   return (
     <div className="container page-top-padding cart-screen-container">
-      <h1 className="section-heading cart-title">{isCheckingOut ? 'Delivery details' : 'Your bag'}</h1>
+      <h1 className="section-heading cart-title">{isCheckingOut ? 'Delivery details' : 'Your order'}</h1>
       
       {cartItems.length === 0 ? (
         <div className="cart-empty">
-          <p>Your bag is empty.</p>
-          <Link to="/shop" className="btn btn-primary">Browse the collection</Link>
+          <p>Your order is empty. The minimum wholesale order is {pieces(minPieces)}, and you can mix any designs and sizes.</p>
+          <Link to="/shop" className="btn btn-primary">Start your order</Link>
         </div>
       ) : (
         <div className="cart-grid-wrap">
@@ -324,7 +330,7 @@ const CartScreen = () => {
                           {[item.selectedSize && `Size ${item.selectedSize}`, item.selectedColor].filter(Boolean).join(' · ')}
                         </p>
                       )}
-                      <p className="item-price">₹{(item.price * (item.qty || 1)).toLocaleString('en-IN')}</p>
+                      <p className="item-price">{rupees(item.price * (item.qty || 1))} <span className="cart-item-unit">{rupees(item.price)} per piece</span></p>
                       <div className="cart-item-row">
                         <div className="pdp-stepper">
                           <button type="button" aria-label="Decrease quantity" onClick={() => updateQtyHandler(item.id || item._id, item.selectedSize, item.selectedColor, (item.qty || 1) - 1)}>−</button>
@@ -382,7 +388,7 @@ const CartScreen = () => {
                 </div>
 
                 <div className="summary-row">
-                  <span>Subtotal ({cartItems.reduce((acc, item) => acc + item.qty, 0)} {cartItems.reduce((acc, item) => acc + item.qty, 0) === 1 ? 'item' : 'items'})</span>
+                  <span>Subtotal ({pieces(totalPiecesInOrder)})</span>
                   <span>₹{cartItems.reduce((acc, item) => acc + item.qty * item.price, 0).toLocaleString('en-IN')}</span>
                 </div>
                 
@@ -406,9 +412,15 @@ const CartScreen = () => {
                   ).toLocaleString('en-IN')}</span>
                 </div>
                 
+                <p className={`cart-minimum${piecesShort ? '' : ' is-met'}`} role="status">
+                  {piecesShort
+                    ? <>Add {piecesShort} more {piecesShort === 1 ? 'piece' : 'pieces'} to reach the minimum order of {pieces(minPieces)}. <Link to="/shop">Add designs</Link></>
+                    : `Minimum order of ${pieces(minPieces)} reached.`}
+                </p>
                 <button 
                   type="button" 
                   className="btn btn-primary w-full"
+                  disabled={piecesShort > 0}
                   onClick={() => {
                     trackBeginCheckout(
                       cartItems,
@@ -434,6 +446,10 @@ const CartScreen = () => {
                 <input type="text" name="name" placeholder="Full name" aria-label="Full name" autoComplete="name" value={shippingAddress.name} onChange={handleInputChange} required className="form-input" />
                 <input type="tel" name="phoneNumber" placeholder="Mobile number" aria-label="Mobile number" autoComplete="tel" inputMode="tel" value={shippingAddress.phoneNumber} onChange={handleInputChange} required className="form-input" />
                 <input type="email" name="email" placeholder="Email (optional)" aria-label="Email, optional" autoComplete="email" value={shippingAddress.email} onChange={handleInputChange} className="form-input" />
+                <div style={{display: 'flex', gap: '15px', flexWrap: 'wrap'}}>
+                  <input type="text" name="businessName" placeholder="Shop or business name (optional)" aria-label="Shop or business name, optional" autoComplete="organization" value={shippingAddress.businessName} onChange={handleInputChange} className="form-input" style={{flex: '1 1 220px'}} />
+                  <input type="text" name="gstin" placeholder="GSTIN (optional)" aria-label="GSTIN, optional" maxLength={15} value={shippingAddress.gstin} onChange={(e) => setShippingAddress({ ...shippingAddress, gstin: e.target.value.toUpperCase().replace(/\s/g, '') })} className="form-input" style={{flex: '1 1 180px', textTransform: 'uppercase'}} />
+                </div>
                 <input type="text" name="address" placeholder="House number, street and area" aria-label="Address" autoComplete="street-address" value={shippingAddress.address} onChange={handleInputChange} required className="form-input" />
                 <div style={{display: 'flex', gap: '15px'}}>
                   <input type="text" name="city" placeholder="City" aria-label="City" autoComplete="address-level2" value={shippingAddress.city} onChange={handleInputChange} required className="form-input" style={{flex: 1}} />
@@ -597,6 +613,24 @@ const CartScreen = () => {
           margin-bottom: 12px;
           color: var(--ink-soft);
         }
+        .cart-item-unit {
+          margin-left: 6px;
+          font-weight: 400;
+          font-size: 0.85rem;
+          color: var(--ink-soft);
+        }
+        .cart-minimum {
+          margin: 16px 0 12px;
+          padding: 10px 12px;
+          border-radius: 4px;
+          background: #FBF6EA;
+          color: #6B5118;
+          font-size: 0.88rem;
+          line-height: 1.5;
+        }
+        .cart-minimum a { color: var(--ink); }
+        .cart-minimum.is-met { background: #EEF7F1; color: #1F7A4D; }
+        .cart-summary-card .btn-primary:disabled { background: #CFC6D3; cursor: default; }
         .summary-total {
           font-size: 1.2rem;
           font-weight: 500;

@@ -22,27 +22,27 @@ const Hero = ({ products = [] }: HeroProps) => {
     suitsProduct ? {
       type: 'image',
       src: suitsProduct.image,
-      title: 'The Festive Edit',
-      subtitle: 'Hand-finished angrakha suit sets in breathable cotton, made in Jaipur for every celebration.',
-      btnPrimary: 'Shop suit sets',
+      title: 'Wholesale Suit Sets',
+      subtitle: 'Angrakha and embroidered suit sets with dupattas, at wholesale prices per piece. Mix designs and sizes.',
+      btnPrimary: 'Order suit sets',
       btnOutline: 'Our story',
       link: '/shop?category=Suit%20Sets'
     } : null,
     kurtaProduct ? {
       type: 'image',
       src: kurtaProduct.image,
-      title: 'Everyday Elegance',
-      subtitle: 'Comfortable cotton kurta sets with the details that make a simple day feel special.',
-      btnPrimary: 'Shop kurta sets',
+      title: 'Wholesale Kurta Sets',
+      subtitle: 'Cotton kurta sets for daily and festive wear, sold wholesale from Jaipur.',
+      btnPrimary: 'Order kurta sets',
       btnOutline: 'Our story',
       link: '/shop?category=Kurta%20Sets'
     } : null,
     topsProduct ? {
       type: 'image',
       src: topsProduct.image,
-      title: 'Easy Cotton Tops',
-      subtitle: 'Printed tops and short kurtis for college, work and weekends.',
-      btnPrimary: 'Shop tops',
+      title: 'Tops and Short Kurtis',
+      subtitle: 'Printed cotton and rayon tops in every size, at wholesale prices per piece.',
+      btnPrimary: 'Order tops',
       btnOutline: 'Our story',
       link: '/shop?category=Tops'
     } : null
@@ -53,9 +53,9 @@ const Hero = ({ products = [] }: HeroProps) => {
     slides = [{
       type: 'image',
       src: 'https://res.cloudinary.com/drjnbrsfj/image/upload/v1783939676/gul_fashion/products/xa5thpgio3ny1i3pkfm8.jpg',
-      title: 'Cotton Suit Sets',
+      title: 'Wholesale Suit Sets',
       subtitle: 'Printed and embroidered suit sets with dupattas, shipped from Jaipur.',
-      btnPrimary: 'Shop suit sets',
+      btnPrimary: 'Order suit sets',
       btnOutline: 'Our story',
       link: `/shop?category=Suit%20Sets`
     }];

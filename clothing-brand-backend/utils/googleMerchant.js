@@ -332,11 +332,15 @@ export function startFullSync(loadProducts, trigger = 'manual') {
   return true;
 }
 
+// The store sells wholesale only (minimum order, wholesale prices), which Google Shopping
+// listings can't represent, so syncing stays off unless GOOGLE_MERCHANT_SYNC=on is set.
+export const isMerchantSyncEnabled = () => process.env.GOOGLE_MERCHANT_SYNC === 'on';
+
 // Nightly safety net: full sync at about 2 AM India time, once per day
 export function scheduleNightlySync(loadProducts) {
   let lastRunDay = null;
   setInterval(() => {
-    if (!isMerchantConfigured()) return;
+    if (!isMerchantConfigured() || !isMerchantSyncEnabled()) return;
     const now = new Date();
     const hour = Number(now.toLocaleString('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', hour12: false }));
     const day = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
@@ -389,14 +393,14 @@ export async function getMerchantStatus() {
 
 // Fire-and-forget helpers used by product routes so admin actions never fail because of Google
 export function syncProductInBackground(product) {
-  if (!isMerchantConfigured() || getSkipReason(product)) return;
+  if (!isMerchantConfigured() || !isMerchantSyncEnabled() || getSkipReason(product)) return;
   upsertProduct(product).catch((error) =>
     console.error(`Google Merchant: failed to sync product ${product._id} -`, error.message)
   );
 }
 
 export function deleteProductInBackground(productId) {
-  if (!isMerchantConfigured()) return;
+  if (!isMerchantConfigured() || !isMerchantSyncEnabled()) return;
   deleteProduct(productId).catch((error) =>
     console.error(`Google Merchant: failed to delete product ${productId} -`, error.message)
   );

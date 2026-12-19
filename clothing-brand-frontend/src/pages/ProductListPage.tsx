@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { API_ENDPOINTS } from '../utils/api';
 import { getImageUrl } from '../utils/mediaHelper';
 import './ProductStyles.css';
@@ -7,27 +7,36 @@ import { useSEO } from '../utils/useSEO';
 import WishlistButton from '../components/WishlistButton';
 import { splitProductName } from '../utils/productName';
 import { findOccasion } from '../utils/occasions';
+import { STORE_CATEGORIES } from '../utils/categories';
+import OrderRack from '../components/OrderRack';
+import OrderBar from '../components/OrderBar';
+import { useWholesale } from '../utils/useWholesale';
+import { pieces, rupees } from '../utils/wholesale';
 
 type SortOption = 'featured' | 'newest' | 'price-asc' | 'price-desc';
 
 const ProductListPage = () => {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { unitPrice, discount, minPieces } = useWholesale();
   const queryParams = new URLSearchParams(location.search);
+  // The rack is the order page; the grid is for scanning many designs at once
+  const view = queryParams.get('view') === 'grid' ? 'grid' : 'rack';
   const keyword = queryParams.get('keyword') || '';
   const category = queryParams.get('category') || '';
   const occasion = category ? undefined : findOccasion(queryParams.get('occasion'));
 
-  const pageHeading = category || occasion?.label || (keyword ? `Search: "${keyword}"` : 'All Collections');
+  const pageHeading = category || occasion?.label || (keyword ? `Search: "${keyword}"` : 'Wholesale order');
   const canonicalUrl = category
     ? `https://gulfashion.store/shop?category=${encodeURIComponent(category)}`
     : occasion
       ? `https://gulfashion.store/shop?occasion=${occasion.key}`
       : 'https://gulfashion.store/shop';
   useSEO({
-    title: `${pageHeading} | Gul Fashion`,
+    title: `${category || occasion?.label ? `Wholesale ${pageHeading}` : pageHeading} | Gul Fashion Jaipur`,
     description: category || occasion
-      ? `Shop ${pageHeading} for women at Gul Fashion. Ethnic and casual wear from Jaipur, with free shipping across India.`
-      : 'Shop kurta sets, suits, tops and dresses for women at Gul Fashion, Jaipur, with free shipping across India.',
+      ? `Buy ${pageHeading} wholesale from Gul Fashion, Jaipur. Wholesale price per piece, mix designs and sizes, free shipping across India.`
+      : 'Order kurta sets, suit sets, tops and gowns wholesale from Gul Fashion, Jaipur. Wholesale price per piece, mix designs and sizes, free shipping across India.',
     url: canonicalUrl,
     noindex: Boolean(keyword), // search result pages shouldn't be indexed
   });
@@ -69,7 +78,7 @@ const ProductListPage = () => {
 
   const sortedProducts = [...products].sort((a, b) => {
     if (sort === 'price-asc') return a.price - b.price;
-    if (sort === 'price-desc') return b.price - a.price;
+    if (sort === 'price-desc') return b.price - a.price; // same order as the wholesale price
     if (sort === 'newest') return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
     return 0; // featured = the order set in admin
   });
@@ -85,15 +94,47 @@ const ProductListPage = () => {
               <Link to="/shop">Shop</Link>
             </nav>
             <h1 className="section-heading shop-title">
-               {category || occasion?.label || (keyword ? `Results for "${keyword}"` : 'All designs')}
+               {category || occasion?.label || (keyword ? `Results for "${keyword}"` : 'Wholesale order')}
             </h1>
             <p className="section-subtext">
-               {occasion ? occasion.tagline : 'Kurta sets, suits and everyday cottons from our store in Jaipur.'}
+               Prices are per piece. Minimum order {pieces(minPieces)}, mix any designs and sizes.
             </p>
          </div>
       </section>
 
-      <div className="container">
+      <div className="container shop-toolbar">
+        <nav className="shop-chips" aria-label="Categories">
+          {[{ label: 'All', to: '' }, ...STORE_CATEGORIES.map((c) => ({ label: c, to: c }))].map((chip) => {
+            const active = !keyword && !occasion && category === chip.to;
+            const params = new URLSearchParams();
+            if (chip.to) params.set('category', chip.to);
+            if (view === 'grid') params.set('view', 'grid');
+            return (
+              <Link key={chip.label} to={`/shop${params.toString() ? `?${params}` : ''}`} className={`shop-chip${active ? ' is-active' : ''}`} aria-current={active ? 'page' : undefined}>
+                {chip.label}
+              </Link>
+            );
+          })}
+        </nav>
+        <div className="shop-view" role="group" aria-label="View">
+          {(['rack', 'grid'] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={view === v}
+              onClick={() => {
+                const params = new URLSearchParams(location.search);
+                if (v === 'grid') params.set('view', 'grid'); else params.delete('view');
+                navigate(`/shop${params.toString() ? `?${params}` : ''}`, { replace: true });
+              }}
+            >
+              {v === 'rack' ? 'Rack' : 'Grid'}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className={view === 'rack' && !loading && !error && products.length > 0 ? undefined : 'container'}>
         {loading ? (
           <div style={{ textAlign: 'center', padding: '100px 0' }}>
              <div className="loader-spinner" style={{ border: '3px solid #f3f3f3', borderTop: '3px solid #2D0A4E', borderRadius: '50%', width: '40px', height: '40px', animation: 'spin 1s linear infinite', margin: '0 auto' }}></div>
@@ -109,6 +150,8 @@ const ProductListPage = () => {
              <p style={{ color: '#666', marginBottom: '30px' }}>Try another word, like kurta, suit or cotton.</p>
              <Link to="/shop" className="btn btn-primary">See all designs</Link>
           </div>
+        ) : view === 'rack' ? (
+          <OrderRack products={sortedProducts} />
         ) : (
           <>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '28px' }}>
@@ -129,9 +172,7 @@ const ProductListPage = () => {
           </div>
           <div className="product-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(240px, 100%), 1fr))', gap: '32px 20px' }}>
             {sortedProducts.map((product, idx) => {
-              const discount = product.originalPrice && product.price && product.originalPrice > product.price 
-                ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100) 
-                : 0;
+              const unit = unitPrice(product);
 
               return (
                 <div key={product._id} className={`luxury-product-card reveal-on-scroll delay-${(idx % 4) * 100}`}>
@@ -144,25 +185,22 @@ const ProductListPage = () => {
                       {product.isNew && (
                         <span className="new-arrival-tag">NEW ARRIVAL</span>
                       )}
-                      {discount > 0 && (
-                        <span className="discount-badge">{discount}% off</span>
-                      )}
                       <WishlistButton product={product} size={16} style={{ position: 'absolute', top: '12px', right: '12px', zIndex: 2 }} />
                     </div>
                     <div className="luxury-card-details">
                       <h3 className="luxury-name">{splitProductName(product.name).title}</h3>
                       <div className="luxury-price-row">
                          <div style={{ display: 'flex', flexDirection: 'column' }}>
+                           <span className="luxury-price">{rupees(unit)} <span style={{ fontSize: '0.8rem', fontWeight: 400, color: 'var(--ink-soft)' }}>per piece</span></span>
                            {discount > 0 && (
-                             <span style={{ textDecoration: 'line-through', color: '#999', fontSize: '0.9rem' }}>
-                               ₹{product.originalPrice.toLocaleString('en-IN')}
-                             </span>
+                             <span style={{ color: '#8C7E99', fontSize: '0.82rem' }}>MRP {rupees(product.price)}</span>
                            )}
-                           <span className="luxury-price">₹{product.price.toLocaleString('en-IN')}</span>
                          </div>
-                         
                       </div>
                     </div>
+                  </Link>
+                  <Link to={`/shop?${new URLSearchParams({ ...(category ? { category } : {}), design: product._id })}`} className="shop-pick">
+                    Choose sizes
                   </Link>
                 </div>
               );
@@ -171,6 +209,8 @@ const ProductListPage = () => {
           </>
         )}
       </div>
+
+      <OrderBar />
 
       <style>{`
         .hover-zoom:hover {

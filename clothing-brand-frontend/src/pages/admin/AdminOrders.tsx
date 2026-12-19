@@ -13,6 +13,7 @@ import {
 interface FullOrder extends AdminOrder {
   shippingAddress?: AdminOrder['shippingAddress'] & {
     address?: string; postalCode?: string; phoneNumber?: string; phone?: string;
+    businessName?: string; gstin?: string;
   };
   couponCode?: string;
   trackingUrl?: string;
@@ -181,6 +182,8 @@ const AdminOrders = () => {
                       {orderNumber(order)}, {orderDate(order).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                       <br />
                       {phone && <><a href={`tel:${phone}`}>{phone}</a><br /></>}
+                      {a.businessName && <><strong>{a.businessName}</strong><br /></>}
+                      {a.gstin && <>GSTIN {a.gstin}<br /></>}
                       {a.email && <>{a.email}<br /></>}
                       {[a.address, a.city, a.postalCode].filter(Boolean).join(', ')}
                     </div>

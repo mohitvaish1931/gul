@@ -23,6 +23,7 @@ interface SyncState {
 interface MerchantConfig {
   merchantId: string;
   keyConfigured: boolean;
+  syncEnabled?: boolean;
   serviceAccountEmail: string | null;
   projectId: string | null;
   keyError: string | null;
@@ -218,12 +219,16 @@ const AdminMerchant = () => {
           </Step>
 
           <Step done={Boolean(sync?.result && !sync.running)} title="Send products to Google">
-            <p>Products also sync automatically when you add, edit or delete them, and a full sync runs every night at 2 AM.</p>
+            {config.syncEnabled === false ? (
+              <p className="text-amber-800">Sync is off because the store now sells wholesale only. Google Shopping lists single pieces at a retail price, which doesn't match wholesale prices and a minimum order.</p>
+            ) : (
+              <p>Products also sync automatically when you add, edit or delete them, and a full sync runs every night at 2 AM.</p>
+            )}
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 onClick={runSync}
-                disabled={!config.keyConfigured || sync?.running || busy === 'sync'}
+                disabled={!config.keyConfigured || config.syncEnabled === false || sync?.running || busy === 'sync'}
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-purple-700 text-white text-sm font-semibold disabled:opacity-50"
               >
                 <UploadCloud className="w-4 h-4" /> {sync?.running ? 'Syncing...' : 'Sync all products now'}

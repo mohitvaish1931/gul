@@ -61,8 +61,9 @@ const itemsTable = (order) => `
 
 const addressBlock = (order) => {
   const a = order.shippingAddress || {};
+  const business = [a.businessName && escapeHtml(a.businessName), a.gstin && `GSTIN ${escapeHtml(a.gstin)}`].filter(Boolean).join('<br>');
   return `<p style="font-size:14px;line-height:1.6;margin:0 0 16px"><strong>Delivering to</strong><br>
-    ${escapeHtml(a.name)}<br>${escapeHtml(a.address)}<br>${escapeHtml(a.city)} - ${escapeHtml(a.postalCode)}<br>${escapeHtml(a.phoneNumber)}</p>`;
+    ${escapeHtml(a.name)}<br>${business ? `${business}<br>` : ''}${escapeHtml(a.address)}<br>${escapeHtml(a.city)} - ${escapeHtml(a.postalCode)}<br>${escapeHtml(a.phoneNumber)}</p>`;
 };
 
 export function orderConfirmedEmail(order) {

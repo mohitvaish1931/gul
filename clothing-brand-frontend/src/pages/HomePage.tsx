@@ -10,21 +10,25 @@ import { splitProductName } from '../utils/productName';
 import { OCCASIONS } from '../utils/occasions';
 import { getImageUrl } from '../utils/mediaHelper';
 import { STORE_ADDRESS, STORE_ADDRESS_LINE, STORE_GEO, STORE_MAPS_URL } from '../utils/business';
-import { Truck, RefreshCcw, ShieldCheck, MessageCircle } from 'lucide-react';
+import { Truck, RefreshCcw, ShieldCheck, Layers } from 'lucide-react';
+import { useWholesale } from '../utils/useWholesale';
+import { pieces, rupees } from '../utils/wholesale';
 import './HomePage.css';
 
 // Defined outside HomePage so they aren't recreated (and remounted) on every render
 
-const TRUST_POINTS = [
+const trustPoints = (minPieces: number) => [
+  { icon: Layers, title: 'Wholesale prices', text: `Minimum ${pieces(minPieces)}, mix any designs` },
   { icon: Truck, title: 'Free shipping', text: 'On every order across India' },
-  { icon: RefreshCcw, title: '7-day size exchange', text: 'Request it from My Account' },
+  { icon: RefreshCcw, title: '7-day size exchange', text: 'On unworn pieces with tags' },
   { icon: ShieldCheck, title: 'Secure payments', text: 'UPI, cards and netbanking' },
-  { icon: MessageCircle, title: 'Styling help', text: 'Ask us anything on WhatsApp' },
 ];
 
-const TrustBadges = () => (
-  <section className="trust-row container" aria-label="Why shop with us">
-    {TRUST_POINTS.map(({ icon: Icon, title, text }) => (
+const TrustBadges = () => {
+  const { minPieces } = useWholesale();
+  return (
+  <section className="trust-row container" aria-label="Why order from us">
+    {trustPoints(minPieces).map(({ icon: Icon, title, text }) => (
       <div key={title} className="trust-point">
         <Icon size={22} strokeWidth={1.4} aria-hidden="true" />
         <div>
@@ -34,7 +38,8 @@ const TrustBadges = () => (
       </div>
     ))}
   </section>
-);
+  );
+};
 
 interface RailProps {
   title: string;
@@ -44,7 +49,9 @@ interface RailProps {
 }
 
 // A row of product cards: a grid on desktop, a swipeable row on phones
-const ProductRail = ({ title, subtext, items, viewAllLink = '/shop' }: RailProps) => (
+const ProductRail = ({ title, subtext, items, viewAllLink = '/shop' }: RailProps) => {
+  const { unitPrice, discount: wholesaleDiscount } = useWholesale();
+  return (
   <section className="rail container">
     <div className="rail-header">
       <div>
@@ -56,9 +63,6 @@ const ProductRail = ({ title, subtext, items, viewAllLink = '/shop' }: RailProps
 
     <div className="products-carousel-grid">
       {items.map((product: any) => {
-        const discount = product.originalPrice && product.price && product.originalPrice > product.price
-          ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
-          : 0;
         const { title: name } = splitProductName(product.name);
 
         return (
@@ -68,14 +72,13 @@ const ProductRail = ({ title, subtext, items, viewAllLink = '/shop' }: RailProps
               {product.images && product.images.length > 1 && (
                 <img src={getImageUrl(product.images[1], 600)} alt="" className="secondary-img" loading="lazy" />
               )}
-              {discount > 0 && <span className="discount-badge">{discount}% off</span>}
             </Link>
             <WishlistButton product={product} size={16} className="card-wishlist" />
             <div className="carousel-product-details">
               <Link to={`/product/${product._id}`} className="cp-name">{name}</Link>
               <p className="cp-price">
-                ₹{product.price.toLocaleString('en-IN')}
-                {discount > 0 && <s className="cp-mrp">₹{product.originalPrice.toLocaleString('en-IN')}</s>}
+                {rupees(unitPrice(product))} <span className="cp-per">per piece</span>
+                {wholesaleDiscount > 0 && <s className="cp-mrp">MRP {rupees(product.price)}</s>}
               </p>
             </div>
           </article>
@@ -83,7 +86,8 @@ const ProductRail = ({ title, subtext, items, viewAllLink = '/shop' }: RailProps
       })}
     </div>
   </section>
-);
+  );
+};
 
 // Occasion collections, framed in the jharokha arch used across the store's navigation
 const ShopByOccasion = ({ products }: { products: any[] }) => {
@@ -113,6 +117,35 @@ const ShopByOccasion = ({ products }: { products: any[] }) => {
           </Link>
         ))}
       </div>
+    </section>
+  );
+};
+
+// How a wholesale order works, in the order it happens
+const HowToOrder = () => {
+  const { minPieces } = useWholesale();
+  const steps = [
+    { title: 'Choose designs and sizes', text: 'Browse the rack and set how many pieces you want in each size.' },
+    { title: `Reach ${pieces(minPieces)}`, text: 'Mix any designs and sizes. Prices are wholesale, per piece.' },
+    { title: 'Pay and we dispatch', text: 'Pay securely online. Orders leave Jaipur in 2-3 working days, with free shipping.' },
+  ];
+  return (
+    <section className="how-order container" aria-labelledby="how-order-title">
+      <div className="how-order-head">
+        <h2 id="how-order-title" className="section-heading">How wholesale ordering works</h2>
+        <Link to="/shop" className="btn btn-primary">Start your order</Link>
+      </div>
+      <ol className="how-order-steps">
+        {steps.map((step, i) => (
+          <li key={step.title}>
+            <span className="how-order-num" aria-hidden="true">{i + 1}</span>
+            <div>
+              <p className="how-order-title">{step.title}</p>
+              <p className="how-order-text">{step.text}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 };
@@ -181,8 +214,8 @@ const HomePage = () => {
   }, []);
 
   useSEO({
-    title: "Gul Fashion | Premium Women's Ethnic & Casual Wear",
-    description: "Shop the latest trends in women's ethnic and casual wear at Gul Fashion. Explore our wide collection of Kurtis, Tops, Co-ord sets, and more with premium quality.",
+    title: 'Gul Fashion | Wholesale Kurta Sets, Suits & Kurtis from Jaipur',
+    description: "Wholesale women's kurta sets, suit sets, short kurtis and gowns from Gul Fashion, Jaipur. Wholesale price per piece, mix designs and sizes, free shipping across India.",
     url: 'https://gulfashion.store/',
     type: 'website',
     structuredData: {
@@ -252,7 +285,7 @@ const HomePage = () => {
 
   return (
     <div className="homepage-wrapper">
-      <h1 className="sr-only">Gul Fashion – Premium Women's Ethnic &amp; Casual Wear from Jaipur</h1>
+      <h1 className="sr-only">Gul Fashion – Wholesale Women's Ethnic Wear from Jaipur</h1>
       <CircleCategories products={homepageProducts} />
       
       <Hero products={homepageProducts} />
@@ -271,6 +304,8 @@ const HomePage = () => {
         </div>
       ) : (
         <>
+          <HowToOrder />
+
           {newArrivals.length > 0 && (
             <ProductRail title="New arrivals" subtext="The latest pieces in the shop." items={newArrivals} viewAllLink="/shop" />
           )}

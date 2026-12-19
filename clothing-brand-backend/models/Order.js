@@ -29,6 +29,9 @@ const orderSchema = mongoose.Schema(
       postalCode: { type: String, required: true },
       country: { type: String, required: true },
       phoneNumber: { type: String },
+      // Wholesale buyers: their shop and GST number, both optional
+      businessName: { type: String },
+      gstin: { type: String },
     },
     paymentMethod: {
       type: String,

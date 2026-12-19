@@ -4,7 +4,7 @@ import type { Product } from '../context/AppContext';
 export const API_BASE_URL = import.meta.env.VITE_API_BASE ?? (import.meta.env.DEV ? 'http://localhost:5000' : window.location.origin);
 
 // GET /api/products response (older API versions returned a bare array)
-export type ProductListResponse = { products?: Product[] } | Product[];
+export type ProductListResponse = { products?: Product[]; wholesale?: unknown } | Product[];
 
 declare global {
   interface Window {

@@ -1118,3 +1118,60 @@ a.adm-chip { text-decoration: none; }
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+/* Store settings form */
+.adm-settings-form {
+  display: grid;
+  gap: 22px;
+  padding: 4px 20px 22px;
+}
+
+.adm-field { display: grid; gap: 4px; }
+
+.adm-field-label {
+  font-weight: 500;
+  color: var(--adm-text);
+}
+
+.adm-field-hint {
+  font-size: 13.5px;
+  color: var(--adm-muted);
+}
+
+.adm-field-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  color: var(--adm-muted);
+}
+
+.adm-field-input input {
+  width: 120px;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--adm-line);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--adm-text);
+  background: #fff;
+}
+
+.adm-field-input input:focus {
+  outline: none;
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px rgba(45, 10, 78, 0.1);
+}
+
+.adm-preview .adm-table th,
+.adm-preview .adm-table td { padding-left: 0; }
+
+.adm-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.adm-btn:disabled { opacity: 0.5; cursor: default; }
